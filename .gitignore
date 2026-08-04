@@ -1,0 +1,61 @@
+# ============================================================
+#  SECRETS — ne jamais versionner
+# ============================================================
+.env
+*.key
+*.pem
+
+# ============================================================
+#  Environnement Python (~5 Go, se reconstruit avec pip)
+# ============================================================
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# ============================================================
+#  Jeux de donnees (plusieurs Go, se retelechargent)
+# ============================================================
+dataset/
+dataset2/
+*.zip
+
+# ============================================================
+#  Sorties d'execution
+# ============================================================
+captures/*.jpg
+captures/*.png
+captures/*.mp4
+captures/*.csv
+runs/
+
+# ============================================================
+#  Poids de modeles
+#  On exclut tout SAUF le modele final : 5 Mo, il permet a
+#  quiconque clone le depot de lancer la detection sans
+#  refaire 3 heures d'entrainement.
+# ============================================================
+*.pt
+!modeles/casque.pt
+
+# ============================================================
+#  Videos (lourdes)
+# ============================================================
+videos/*.mp4
+videos/*.avi
+videos/*.mov
+videos/*.mkv
+videos/*.webm
+
+# ============================================================
+#  Outils et systeme
+# ============================================================
+.qodo/
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+*.log

@@ -1,0 +1,10 @@
+# Dépendances du projet - Détecteur de motocycliste sans casque
+# Installation : pip install -r requirements.txt
+
+ultralytics>=8.3.0      # Modèles YOLO (YOLO26 / YOLO11) + entraînement + tracking
+opencv-python>=4.9.0    # Capture et traitement du flux vidéo
+python-dotenv>=1.0.0    # Lecture des identifiants depuis le fichier .env
+lap>=0.5.12             # Requis par le tracker ByteTrack (association des objets)
+
+# PyTorch est installé automatiquement par ultralytics.
+# Pour forcer la version GPU (CUDA 12.1) sur une RTX 3060, voir README section 2.3.
