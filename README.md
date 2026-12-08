@@ -1,68 +1,72 @@
-# Détecteur de motocycliste sans casque
+# Helmetless motorcyclist detector
 
-**Projet Examen — Vision par Ordinateur — Master 1 GL — ISI**
-Sujet 2 : détection en temps réel des motocyclistes circulant sans casque, avec alerte email automatique.
+*[Version française](README.fr.md)*
 
-Le système analyse un flux vidéo (webcam, caméra réseau ou fichier), repère les motocyclistes ne portant pas de casque, capture une photo annotée de l'infraction et envoie un email au destinataire configuré, avec un mécanisme anti-spam à trois niveaux.
+**Computer vision exam project, Master 1 in Software Engineering, ISI Dakar**
+Topic 2: real-time detection of motorcyclists riding without a helmet, with automatic email alerts.
+
+The system analyses a video stream (webcam, network camera or file), spots motorcyclists without a helmet, captures an annotated photo of the offence and emails it to the configured recipient, with a three-level anti-spam mechanism.
+
+> The code, the configuration variables and the command-line options use French names (for example `--sans-email`, `SEUIL_CONFIANCE`). This README translates them where needed.
 
 ---
 
-## 1. Démarrage rapide
+## 1. Quick start
 
 ```powershell
-cd C:\Users\preci\Desktop\detecteur-casque
+cd detecteur-casque
 .\.venv\Scripts\activate
 python detection.py --source videos/demo.mp4
 ```
 
-Touches pendant l'exécution : `q` quitter, `p` pause, `e` forcer une alerte.
+Keys while running: `q` quit, `p` pause, `e` force an alert.
 
 ---
 
-## 2. Ce que fait le système
+## 2. What the system does
 
 ```
-   Flux vidéo                 YOLO26n entraîné            Décision
+   Video stream               Trained YOLO26n             Decision
   ┌───────────┐              ┌──────────────┐          ┌──────────────┐
-  │  webcam   │              │  détection   │          │ confirmation │
-  │  RTSP     │─── frame ───▶│  avec/sans   │── boîtes▶│  + cooldowns │
-  │  fichier  │              │   casque     │          │              │
+  │  webcam   │              │  detection   │          │ confirmation │
+  │  RTSP     │─── frame ───▶│  with/without│── boxes ▶│  + cooldowns │
+  │  file     │              │   helmet     │          │              │
   └───────────┘              └──────────────┘          └──────┬───────┘
                                     │                         │
                               ByteTrack                       ▼
-                          (identifiant stable)         ┌──────────────┐
+                            (stable ID)                ┌──────────────┐
                                                        │ photo + CSV  │
                                                        │ email (async)│
                                                        └──────────────┘
 ```
 
-Chaque image est analysée par le modèle. ByteTrack attribue un identifiant stable à chaque personne d'une image à l'autre — sans lui, chaque frame serait une détection indépendante et le système enverrait des dizaines d'emails pour un seul motard.
+Each frame is analysed by the model. ByteTrack gives every person a stable ID from one frame to the next. Without it, each frame would be an independent detection and the system would send dozens of emails for a single rider.
 
-Quand une infraction est confirmée, l'image annotée est sauvegardée, journalisée dans un CSV, et un email part **dans un fil d'exécution séparé** pour que la vidéo ne se fige pas pendant les 2 à 4 secondes du dialogue SMTP.
+When an offence is confirmed, the annotated image is saved and logged in a CSV, and the email is sent **in a separate thread** so the video does not freeze during the 2 to 4 seconds of the SMTP exchange.
 
 ---
 
 ## 3. Installation
 
-### 3.1. Prérequis
+### 3.1. Requirements
 
 - **Windows 10/11**
-- **Python 3.12** — PyTorch ne supporte pas encore 3.13+
-- GPU NVIDIA recommandé (fonctionne sur processeur, plus lentement)
+- **Python 3.12**: PyTorch does not support 3.13+ yet
+- An NVIDIA GPU is recommended (it also runs on CPU, more slowly)
 
-Vérifie ta version :
+Check your version:
 
 ```powershell
 py -0
 ```
 
-Si `-V:3.12` n'apparaît pas, installe-le depuis [python.org](https://www.python.org/downloads/release/python-3129/) en cochant **« Add Python to PATH »**.
+If `-V:3.12` is not listed, install it from [python.org](https://www.python.org/downloads/release/python-3129/) and tick **"Add Python to PATH"**.
 
-### 3.2. Emplacement du projet
+### 3.2. Project location
 
-> **Important** : ne place pas le projet dans un dossier `AppData\Local\Packages\...`. Ce conteneur Windows Store empêche la création d'un environnement virtuel et son contenu peut être effacé sans prévenir. Utilise un chemin court, par exemple `C:\Projets\detecteur-casque` ou le Bureau.
+> **Important**: do not put the project in an `AppData\Local\Packages\...` folder. This Windows Store container prevents creating a virtual environment, and its content can be wiped without warning. Use a short path, for example `C:\Projects\detecteur-casque` or the Desktop.
 
-### 3.3. Environnement et dépendances
+### 3.3. Environment and dependencies
 
 ```powershell
 py -3.12 -m venv .venv
@@ -72,15 +76,15 @@ pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
 pip install -r requirements.txt
 ```
 
-PyTorch pèse environ 2,5 Go, compte 10 à 15 minutes.
+PyTorch is about 2.5 GB, so allow 10 to 15 minutes.
 
-Vérifie que le GPU est reconnu :
+Check that the GPU is detected:
 
 ```powershell
 python -c "import torch; print(torch.__version__, torch.cuda.is_available())"
 ```
 
-Attendu : `2.5.1+cu121 True`
+Expected: `2.5.1+cu121 True`
 
 ### 3.4. Configuration
 
@@ -89,128 +93,128 @@ Copy-Item .env.example .env
 notepad .env
 ```
 
-Trois valeurs à renseigner :
+Three values to fill in:
 
-| Variable | Valeur |
+| Variable | Value |
 |---|---|
-| `EMAIL_EXPEDITEUR` | ton adresse Gmail |
-| `EMAIL_MOT_DE_PASSE` | mot de passe **d'application** Google, 16 caractères |
-| `EMAIL_DESTINATAIRE` | adresse qui reçoit les alertes |
+| `EMAIL_EXPEDITEUR` | your Gmail address (sender) |
+| `EMAIL_MOT_DE_PASSE` | a Google **app password**, 16 characters |
+| `EMAIL_DESTINATAIRE` | the address that receives the alerts |
 
-Le mot de passe d'application se génère sur [myaccount.google.com](https://myaccount.google.com) → Sécurité → Validation en deux étapes (à activer d'abord) → Mots de passe des applications. **Ce n'est pas ton mot de passe Gmail habituel** : Google refuse l'authentification SMTP avec celui-ci.
+The app password is generated at [myaccount.google.com](https://myaccount.google.com), under Security, then 2-Step Verification (enable it first), then App passwords. **It is not your usual Gmail password**: Google refuses SMTP authentication with that one.
 
-Le fichier `.env` ne doit jamais être partagé ni versionné — il est exclu par `.gitignore`.
+The `.env` file must never be shared or committed: it is excluded by `.gitignore`.
 
-### 3.5. Vérification
+### 3.5. Check
 
 ```powershell
 python verifier_installation.py
 ```
 
-Six contrôles : version de Python, bibliothèques, GPU, modèle, configuration email, vidéo de démonstration. Corrige ce qui est signalé en rouge avant d'aller plus loin.
+Six checks: Python version, libraries, GPU, model, email configuration, demo video. Fix anything shown in red before going further.
 
 ---
 
-## 4. Utilisation
+## 4. Usage
 
-### 4.1. Sources acceptées
+### 4.1. Accepted sources
 
 ```powershell
-python detection.py --source videos/demo.mp4          # un fichier
-python detection.py --source videos                    # tout un dossier
-python detection.py --source a.mp4 b.mp4 c.mp4         # plusieurs fichiers
+python detection.py --source videos/demo.mp4          # one file
+python detection.py --source videos                    # a whole folder
+python detection.py --source a.mp4 b.mp4 c.mp4         # several files
 python detection.py --source 0                         # webcam
-python detection.py --source 1                         # deuxième caméra
-python detection.py --source rtsp://192.168.1.50/flux  # caméra IP
-python detection.py --source http://serveur:8000/x.mp4 # flux HTTP
+python detection.py --source 1                         # second camera
+python detection.py --source rtsp://192.168.1.50/flux  # IP camera
+python detection.py --source http://serveur:8000/x.mp4 # HTTP stream
 ```
 
-Les sources s'enchaînent automatiquement. Une source injoignable est signalée puis ignorée : les suivantes sont traitées quand même.
+Sources are processed one after another. An unreachable source is reported and skipped; the next ones are still processed.
 
-### 4.2. Options principales
+### 4.2. Main options
 
-| Option | Effet |
+| Option | Effect |
 |---|---|
-| `--sans-email` | détecte et capture, sans rien envoyer |
-| `--conf 0.25` | abaisse le seuil de confiance |
-| `--imgsz 1280` | analyse plus fine, utile sur les motards lointains |
-| `--stride 3` | ne traite qu'une image sur 3, contre les saccades en direct |
-| `--sans-affichage` | pas de fenêtre vidéo (mode serveur) |
-| `--enregistrer` | enregistre la vidéo annotée |
-| `--mode deux-etapes` | architecture alternative, voir §7 |
+| `--sans-email` | detect and capture without sending anything |
+| `--conf 0.25` | lower the confidence threshold |
+| `--imgsz 1280` | finer analysis, useful for distant riders |
+| `--stride 3` | process one frame out of 3, against stuttering on live streams |
+| `--sans-affichage` | no video window (server mode) |
+| `--enregistrer` | record the annotated video |
+| `--mode deux-etapes` | alternative two-stage architecture, see §7 |
 
-### 4.3. Flux YouTube en direct
+### 4.3. Live YouTube streams
 
-Ultralytics passe par une bibliothèque fragile. Extrais l'URL avec `yt-dlp`, plus robuste :
+Ultralytics relies on a fragile library for this. Extract the URL with `yt-dlp`, which is more robust:
 
 ```powershell
 pip install yt-dlp
-$url = yt-dlp -g -f "best[height<=720]" "URL_YOUTUBE" | Select-Object -First 1
+$url = yt-dlp -g -f "best[height<=720]" "YOUTUBE_URL" | Select-Object -First 1
 python detection.py --source $url --stride 3
 ```
 
 ---
 
-## 5. Réglages
+## 5. Settings
 
-Tout se pilote depuis `.env`. Les valeurs actuelles sont calibrées pour une **démonstration courte**.
+Everything is controlled from `.env`. The current values are tuned for a **short demo**.
 
-| Variable | Démo | Production | Rôle |
+| Variable | Demo | Production | Role |
 |---|---|---|---|
-| `SEUIL_CONFIANCE` | 0.30 | 0.45 | seuil de détection |
-| `TAILLE_INFERENCE` | 1280 | 640 | résolution d'analyse |
-| `FRAMES_CONFIRMATION` | 3 | 5 | images consécutives avant de confirmer |
-| `COOLDOWN_PAR_INDIVIDU` | 30 s | 60 s | délai entre deux alertes pour le même motard |
-| `COOLDOWN_GLOBAL` | 3 s | 15 s | délai entre deux alertes, tous motards confondus |
-| `PAS_IMAGES` | 1 | 1 | traiter une image sur N |
+| `SEUIL_CONFIANCE` | 0.30 | 0.45 | detection threshold |
+| `TAILLE_INFERENCE` | 1280 | 640 | analysis resolution |
+| `FRAMES_CONFIRMATION` | 3 | 5 | consecutive frames before confirming |
+| `COOLDOWN_PAR_INDIVIDU` | 30 s | 60 s | delay between two alerts for the same rider |
+| `COOLDOWN_GLOBAL` | 3 s | 15 s | delay between two alerts, all riders combined |
+| `PAS_IMAGES` | 1 | 1 | process one frame out of N |
 
-En exploitation réelle on remonte les cooldowns : sur une artère passante, des valeurs de démonstration inonderaient la boîte du destinataire.
-
----
-
-## 6. Le mécanisme anti-spam
-
-Trois garde-fous cumulés, tous testés unitairement dans `test_logique.py`.
-
-**Confirmation temporelle.** Une infraction n'est retenue qu'après N images consécutives. Une détection isolée due au flou de mouvement ou à une occlusion passagère ne déclenche rien. Le compteur repart à zéro dès qu'un casque est détecté sur le même individu.
-
-**Cooldown par individu.** Un identifiant de suivi déjà signalé est ignoré pendant X secondes. C'est ce qui empêche le même motard de générer une alerte à chaque image pendant sa traversée du champ.
-
-**Cooldown global.** Toutes motos confondues, un délai minimal sépare deux alertes. C'est le dernier rempart en circulation dense.
-
-### Alertes groupées
-
-Une image de circulation contient souvent plusieurs contrevenants simultanément. Le système les évalue **par image entière**, pas un par un : les infractions confirmées partent ensemble dans un seul email qui les liste, avec un tableau identifiant / classe / confiance.
-
-C'est un défaut corrigé en cours de projet. En traitant les détections une par une, le premier contrevenant armait le cooldown global et masquait les suivants : le système signalait une infraction là où il y en avait trois. Le test `test_c_est_bien_ce_que_signaler_en_boucle_ratait` compare explicitement l'ancien comportement au nouveau.
-
-Le journal CSV reçoit en revanche **une ligne par contrevenant**, pour rester exploitable.
+In real use the cooldowns go up: on a busy road, demo values would flood the recipient's inbox.
 
 ---
 
-## 7. Architecture en deux temps
+## 6. The anti-spam mechanism
 
-Le mode `deux-etapes` existe pour les modèles entraînés sur des **vignettes recadrées** — un cas fréquent avec les jeux de données publics. Un tel modèle sait dire « cette tête porte-t-elle un casque ? » mais ne sait pas localiser une tête dans une scène.
+Three combined safeguards, all unit tested in `test_logique.py`.
+
+**Temporal confirmation.** An offence is only kept after N consecutive frames. A one-off detection caused by motion blur or a brief occlusion triggers nothing. The counter resets as soon as a helmet is detected on the same person.
+
+**Per-person cooldown.** A tracking ID that has already been reported is ignored for X seconds. This stops the same rider from triggering an alert on every frame while crossing the field of view.
+
+**Global cooldown.** Across all motorcycles, a minimum delay separates two alerts. This is the last safeguard in dense traffic.
+
+### Grouped alerts
+
+A traffic frame often contains several offenders at once. The system evaluates them **per whole frame**, not one by one: the confirmed offences leave together in a single email that lists them, with an ID / class / confidence table.
+
+This was a bug fixed during the project. When detections were handled one by one, the first offender armed the global cooldown and hid the others: the system reported one offence where there were three. The test `test_c_est_bien_ce_que_signaler_en_boucle_ratait` explicitly compares the old behaviour with the new one.
+
+The CSV log, on the other hand, gets **one line per offender**, so it stays usable.
+
+---
+
+## 7. Two-stage architecture
+
+The `deux-etapes` (two-stage) mode exists for models trained on **cropped thumbnails**, a frequent case with public datasets. Such a model can answer "is this head wearing a helmet?" but cannot locate a head in a scene.
 
 ```
-frame ──▶ YOLO COCO ──▶ personnes + motos ──▶ filtrage ──▶ zone tête ──▶ modèle casque
-                                              (piétons        (35% haut,     (classification)
-                                               écartés)        70% central)
+frame ──▶ YOLO COCO ──▶ people + motorcycles ──▶ filtering ──▶ head area ──▶ helmet model
+                                              (pedestrians       (top 35%,      (classification)
+                                               removed)          central 70%)
 ```
 
-Ce mode n'est **pas nécessaire** avec le modèle actuel, qui est un vrai détecteur. Il est conservé, documenté et testé — il illustre comment contourner une limitation de jeu de données quand on ne peut pas en changer.
+This mode is **not needed** with the current model, which is a real detector. It is kept, documented and tested: it shows how to work around a dataset limitation when the dataset cannot be changed.
 
-Réglages associés dans `.env` : `MODE`, `MODELE_PERSONNES`, `PROPORTION_TETE`, `SEUIL_PERSONNE`, `TAILLE_VIGNETTE`, `EXIGER_MOTO`.
+Related settings in `.env`: `MODE`, `MODELE_PERSONNES`, `PROPORTION_TETE`, `SEUIL_PERSONNE`, `TAILLE_VIGNETTE`, `EXIGER_MOTO`.
 
 ---
 
-## 8. Entraînement du modèle
+## 8. Training the model
 
-### 8.1. Vérifier le jeu de données AVANT d'entraîner
+### 8.1. Check the dataset BEFORE training
 
-**C'est l'étape la plus importante de tout le projet.** Un jeu de données mal formé produit des métriques flatteuses et un modèle inutilisable.
+**This is the most important step of the whole project.** A badly built dataset produces flattering metrics and a useless model.
 
-Crée un fichier `verifier_dataset.py` :
+Create a `verifier_dataset.py` file:
 
 ```python
 import glob, statistics, sys
@@ -232,46 +236,48 @@ print(f"boites >50% image : {100*sum(1 for a in aires if a>0.5)/len(aires):.1f}%
 python verifier_dataset.py dataset2/train/labels
 ```
 
-**Signaux d'alarme :**
+The script prints the objects per image, the median box area and the share of boxes larger than 50 % of the image.
 
-| Symptôme | Diagnostic |
+**Warning signs:**
+
+| Symptom | Diagnosis |
 |---|---|
-| 1,00 objet par image, max 1 | ce n'est pas un jeu de détection |
-| aire médiane proche de 1,000 | les boîtes couvrent l'image entière |
-| 100 % de boîtes > 50 % | jeu de classification déguisé |
+| 1.00 object per image, max 1 | this is not a detection dataset |
+| median area close to 1.000 | the boxes cover the whole image |
+| 100 % of boxes > 50 % | a classification dataset in disguise |
 
-Un jeu de détection sain affiche plusieurs objets par image, une aire médiane faible (0,01 à 0,05) et une majorité de petits objets.
+A healthy detection dataset shows several objects per image, a small median area (0.01 to 0.05) and a majority of small objects.
 
-### 8.2. Lancer l'entraînement
+### 8.2. Run the training
 
 ```powershell
 python entrainement.py --data dataset2/data.yaml --imgsz 704 --epochs 35 --batch 10 --nom casque_v2
 ```
 
-| Option | Conseil |
+| Option | Advice |
 |---|---|
-| `--imgsz` | 704 ou plus si les objets sont petits — c'est le paramètre qui compte le plus |
-| `--batch` | 10 tient sur 6 Go de VRAM ; descendre à 4 en cas de `CUDA out of memory` |
-| `--epochs` | 35 suffit sur ~7000 images ; `patience=15` arrête plus tôt si ça stagne |
-| `--nom` | dossier de résultats séparé, pour ne pas écraser un entraînement précédent |
+| `--imgsz` | 704 or more if the objects are small; this is the parameter that matters most |
+| `--batch` | 10 fits in 6 GB of VRAM; go down to 4 on `CUDA out of memory` |
+| `--epochs` | 35 is enough for ~7,000 images; `patience=15` stops earlier if it plateaus |
+| `--nom` | separate results folder, so a previous training run is not overwritten |
 
-Les meilleurs poids sont copiés vers `modeles/casque.pt`, et le modèle précédent sauvegardé en `casque_precedent.pt`. Pour revenir en arrière, il suffit de le renommer.
+The best weights are copied to `modeles/casque.pt`, and the previous model is saved as `casque_precedent.pt`. To roll back, just rename it.
 
-### 8.3. Résultats du modèle livré
+### 8.3. Results of the delivered model
 
-Entraîné sur 7 308 images, 13 014 objets annotés, 35 époques.
+Trained on 7,308 images, 13,014 annotated objects, 35 epochs.
 
-| Classe | Précision | Rappel | mAP50 |
+| Class | Precision | Recall | mAP50 |
 |---|---|---|---|
-| with helmet | 0,881 | 0,807 | 0,879 |
-| **without helmet** | 0,854 | **0,813** | 0,859 |
-| **Global** | 0,867 | 0,810 | **0,869** |
+| with helmet | 0.881 | 0.807 | 0.879 |
+| **without helmet** | 0.854 | **0.813** | 0.859 |
+| **Overall** | 0.867 | 0.810 | **0.869** |
 
-Inférence : **3,6 ms par image**, soit environ 275 images/seconde sur RTX 3060.
+Inference: **3.6 ms per image**, about 275 images per second on an RTX 3060.
 
-Le chiffre à retenir est le **rappel de 0,813 sur « sans casque »** : sur 100 contrevenants, 81 sont repérés. Le mAP flatte, le rappel dit la vérité opérationnelle.
+The number that matters is the **0.813 recall on "without helmet"**: out of 100 offenders, 81 are detected. mAP flatters; recall tells the operational truth.
 
-Graphiques dans `runs/casque_v2/` : `results.png` (courbes), `confusion_matrix.png`, et surtout **`val_batch0_labels.jpg` / `val_batch0_pred.jpg`** — vérité terrain et prédictions côte à côte sur des images jamais vues.
+Charts in `runs/casque_v2/`: `results.png` (curves), `confusion_matrix.png`, and above all **`val_batch0_labels.jpg` / `val_batch0_pred.jpg`**: ground truth and predictions side by side on unseen images.
 
 ---
 
@@ -281,94 +287,94 @@ Graphiques dans `runs/casque_v2/` : `results.png` (courbes), `confusion_matrix.p
 python test_logique.py
 ```
 
-30 tests, exécution en 3 millisecondes, **aucune dépendance** : ni GPU, ni modèle, ni internet, ni même OpenCV. Toute la logique métier vit dans `logique.py`, un module de Python pur.
+30 tests, running in 3 milliseconds, with **no dependencies**: no GPU, no model, no internet, not even OpenCV. All the business logic lives in `logique.py`, a pure Python module.
 
-| Groupe | Ce qui est vérifié |
+| Group | What is checked |
 |---|---|
-| `TestReconnaissanceClasses` | adaptation automatique aux noms de classes de n'importe quel jeu de données |
-| `TestGeometrieDeuxEtapes` | découpage de la zone tête, exclusion des piétons |
-| `TestAlerteGroupee` | plusieurs contrevenants dans une seule alerte |
-| `TestConfirmationTemporelle` | N images consécutives avant de confirmer |
+| `TestReconnaissanceClasses` | automatic adaptation to the class names of any dataset |
+| `TestGeometrieDeuxEtapes` | head-area cropping, pedestrian exclusion |
+| `TestAlerteGroupee` | several offenders in a single alert |
+| `TestConfirmationTemporelle` | N consecutive frames before confirming |
 | `TestAntiSpam` | double cooldown |
-| `TestPlusieursVideos` | remise à zéro entre deux sources |
-| `TestNettoyageMemoire` | oubli des identifiants disparus, pour un flux 24 h/24 |
+| `TestPlusieursVideos` | reset between two sources |
+| `TestNettoyageMemoire` | forgetting IDs that have disappeared, for a 24/7 stream |
 
-Le piège classique que ces tests couvrent : `"Without Helmet"` contient le mot `"Helmet"`. Les mots d'infraction sont donc testés **en premier**, sinon toute infraction serait classée comme conforme.
+The classic trap these tests cover: `"Without Helmet"` contains the word `"Helmet"`. Offence words are therefore checked **first**, otherwise every offence would be classified as compliant.
 
 ---
 
-## 10. Fichiers du projet
+## 10. Project files
 
-| Fichier | Rôle |
+| File | Role |
 |---|---|
-| `logique.py` | logique métier pure — aucune dépendance, entièrement testable |
-| `detection.py` | pipeline vidéo, annotation, déclenchement des alertes |
-| `alerte_email.py` | construction et envoi SMTP, indépendant de la vision |
-| `config.py` | lecture du `.env`, valeurs par défaut, validation |
-| `entrainement.py` | affinage du modèle, sauvegarde du précédent |
-| `verifier_installation.py` | diagnostic en six points |
-| `test_logique.py` | 30 tests unitaires |
-| `.env` | configuration et identifiants — **jamais partagé** |
+| `logique.py` | pure business logic, no dependencies, fully testable |
+| `detection.py` | video pipeline, annotation, alert triggering |
+| `alerte_email.py` | building and sending the SMTP email, independent of the vision part |
+| `config.py` | reads `.env`, default values, validation |
+| `entrainement.py` | model fine-tuning, keeps the previous model |
+| `verifier_installation.py` | six-point diagnostic |
+| `test_logique.py` | 30 unit tests |
+| `.env` | configuration and credentials, **never shared** |
 
-Sorties : `captures/` (photos JPEG et `journal_infractions.csv`), `runs/` (entraînements), `modeles/` (poids).
+Outputs: `captures/` (JPEG photos and `journal_infractions.csv`), `runs/` (training runs), `modeles/` (weights).
 
 ---
 
-## 11. Dépannage
+## 11. Troubleshooting
 
-| Problème | Solution |
+| Problem | Solution |
 |---|---|
-| `ensurepip returned non-zero exit status 1` | le projet est dans `AppData\Local\Packages` — déplace-le |
-| `python3` ouvre le Microsoft Store | sous Windows c'est `python`, ou `py -3.12` |
-| `Could not find a version that satisfies torch` | Python 3.13+ non supporté — installe 3.12 |
-| `torch.cuda.is_available()` → `False` | réinstalle PyTorch avec l'index `cu121` |
-| `CUDA out of memory` à l'entraînement | `--batch 4` |
-| Erreur de politique d'exécution PowerShell | `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` |
-| `SMTPAuthenticationError` | mot de passe d'application, pas le mot de passe Gmail |
-| Aucune détection | `--conf 0.20 --imgsz 1280` |
-| Cadres couvrant toute l'image | le jeu d'entraînement est un jeu de classification — voir §8.1 |
-| Direct saccadé | `--stride 3 --imgsz 640` |
-| Webcam introuvable | ferme Teams/Zoom/Discord, ou essaie `--source 1` |
-| Rien à courte distance devant la webcam | recule : le modèle a été entraîné sur des têtes petites |
+| `ensurepip returned non-zero exit status 1` | the project is in `AppData\Local\Packages`: move it |
+| `python3` opens the Microsoft Store | on Windows use `python`, or `py -3.12` |
+| `Could not find a version that satisfies torch` | Python 3.13+ is not supported: install 3.12 |
+| `torch.cuda.is_available()` returns `False` | reinstall PyTorch with the `cu121` index |
+| `CUDA out of memory` during training | `--batch 4` |
+| PowerShell execution policy error | `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` |
+| `SMTPAuthenticationError` | use an app password, not the Gmail password |
+| No detections | `--conf 0.20 --imgsz 1280` |
+| Boxes covering the whole image | the training set is a classification dataset, see §8.1 |
+| Stuttering live stream | `--stride 3 --imgsz 640` |
+| Webcam not found | close Teams/Zoom/Discord, or try `--source 1` |
+| Nothing detected up close in front of the webcam | step back: the model was trained on small heads |
 
 ---
 
-## 12. Limites connues
+## 12. Known limitations
 
-**Écart de domaine.** Le modèle est entraîné sur des scènes de circulation d'Asie du Sud. Sur une vidéo très dense où les motards se chevauchent et font moins de soixante pixels, le rappel chute.
+**Domain gap.** The model is trained on South Asian traffic scenes. On a very dense video where riders overlap and are smaller than sixty pixels, recall drops.
 
-**Casque tenu à la main.** Un casque porté au bras est classé comme conforme. Distinguer les deux exigerait une annotation par posture.
+**Helmet held in the hand.** A helmet carried on the arm is classified as compliant. Telling the two apart would require posture-level annotation.
 
-**Conditions dégradées.** Nuit, pluie et contre-jour ne sont pas représentés dans le jeu d'entraînement.
+**Degraded conditions.** Night, rain and backlight are not represented in the training set.
 
-**Passager.** Le système ne distingue pas le conducteur du passager, alors que la réglementation les traite différemment dans certains pays.
+**Passenger.** The system does not distinguish the rider from the passenger, although regulations treat them differently in some countries.
 
-**Le mAP est trompeur.** Un score élevé peut refléter un jeu de validation trivial plutôt qu'un bon modèle. Le rappel sur la classe qui compte, mesuré sur des images réelles, est le seul indicateur fiable.
+**mAP is misleading.** A high score can reflect a trivial validation set rather than a good model. Recall on the class that matters, measured on real images, is the only reliable indicator.
 
 ---
 
-## 13. Correspondance avec le sujet
+## 13. Mapping to the assignment
 
-| Exigence de l'énoncé | Où c'est implémenté |
+| Requirement | Where it is implemented |
 |---|---|
-| Capture continue (webcam, caméra, vidéo) | `detection.py` — `resoudre_sources()` |
-| Détection des motocyclistes | modèle YOLO26n affiné |
-| Présence ou absence de casque | classes `with helmet` / `without helmet` |
-| Capture automatique de l'image | `_declencher_alerte()` |
-| Bounding box visible sur la photo | `_annoter()` — image annotée avant sauvegarde |
-| Email avec photo en pièce jointe | `alerte_email.py` |
-| Mécanisme anti-spam | `logique.PolitiqueAlerte` |
-| Archivage (optionnel) | `captures/` + `journal_infractions.csv` |
-| Reconnaissance de plaque (évolution citée) | classe `licence` du premier jeu de données |
+| Continuous capture (webcam, camera, video) | `detection.py`, `resoudre_sources()` |
+| Motorcyclist detection | fine-tuned YOLO26n model |
+| Helmet present or absent | classes `with helmet` / `without helmet` |
+| Automatic image capture | `_declencher_alerte()` |
+| Visible bounding box on the photo | `_annoter()`, image annotated before saving |
+| Email with the photo attached | `alerte_email.py` |
+| Anti-spam mechanism | `logique.PolitiqueAlerte` |
+| Archiving (optional) | `captures/` + `journal_infractions.csv` |
+| Licence plate recognition (suggested extension) | `licence` class of the first dataset |
 
 ---
 
-## 14. Note méthodologique
+## 14. Methodological note
 
-Ce projet a connu un premier entraînement affichant un mAP50 de **0,976** — un score quasi parfait. Sur vidéo réelle, ce modèle ne détectait presque rien et dessinait des cadres couvrant l'image entière.
+A first training run in this project reached a mAP50 of **0.976**, an almost perfect score. On real video, that model detected almost nothing and drew boxes covering the whole image.
 
-L'inspection des annotations a révélé la cause : **chaque boîte du jeu de données couvrait 100 % de son image, avec un seul objet par image**. C'était un jeu de classification distribué au format détection. Prédire « toute l'image » donnait une intersection parfaite avec une vérité terrain identique — le score ne mesurait rien.
+Inspecting the annotations revealed the cause: **every box in the dataset covered 100 % of its image, with a single object per image**. It was a classification dataset distributed in detection format. Predicting "the whole image" gave a perfect overlap with an identical ground truth, so the score measured nothing.
 
-Le changement pour un vrai jeu de détection, vérifié cette fois **avant** l'entraînement, donne un mAP50 de 0,869 et fait passer les détections de 2 à 16 sur la même vidéo.
+Switching to a real detection dataset, checked **before** training this time, gives a mAP50 of 0.869 and raises detections from 2 to 16 on the same video.
 
-Un score ne vaut que ce que valent les données sur lesquelles il est calculé. La vérification tient en dix lignes de Python (§8.1) et aurait épargné deux heures et vingt minutes de calcul.
+A score is only worth as much as the data it is computed on. The check fits in ten lines of Python (§8.1) and would have saved two hours and twenty minutes of compute.
